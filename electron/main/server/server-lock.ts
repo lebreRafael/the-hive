@@ -57,7 +57,9 @@ function defaultIo(): ServerLockIo {
         process.kill(pid, 0);
       } catch (cause) {
         if (errorCode(cause) === 'ESRCH') return null;
-        throw cause;
+        // EPERM: the pid is alive but owned by another user (a recycled pid after a
+        // reboot, typically). It exists, so fall through and read its start time.
+        if (errorCode(cause) !== 'EPERM') throw cause;
       }
       try {
         const started = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {

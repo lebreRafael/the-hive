@@ -177,4 +177,18 @@ describe('the hive lock on a real folder (HIVE-227)', () => {
     expect(claim.kind).toBe('claimed');
     if (claim.kind === 'claimed') claim.release();
   });
+
+  it('takes over a stale lock whose recycled pid belongs to another user (EPERM)', () => {
+    const path = join(dir, 'hive.lock');
+    const other = process.ppid;
+    writeFileSync(path, JSON.stringify({ pid: other, identity: `${String(other)}:before the reboot` }));
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+      throw Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+    });
+
+    const claim = claimServerLock(path);
+    kill.mockRestore();
+    expect(claim.kind).toBe('claimed');
+    if (claim.kind === 'claimed') claim.release();
+  });
 });
